@@ -59,6 +59,35 @@
 .status-indicators {
   display: flex;
   gap: 8px;
+  align-items: center;
+}
+
+/* 3D数字人切换按钮 */
+.avatar-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid rgba(75, 85, 99, 0.3);
+  border-radius: 6px;
+  font-size: 11px;
+  color: #6b7280;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.avatar-toggle-btn:hover {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(139, 92, 246, 0.5);
+  color: #8b5cf6;
+}
+
+.avatar-toggle-btn.active {
+  background: rgba(139, 92, 246, 0.3);
+  color: #8b5cf6;
+  border-color: #8b5cf6;
+  animation: pulse 2s infinite;
 }
 
 .indicator {
@@ -406,14 +435,13 @@
   z-index: 1;
 }
 
+/* 让SDK渲染的元素填满容器 */
 .xingyun-3d-avatar video,
 .xingyun-3d-avatar canvas {
   width: 100% !important;
   height: 100% !important;
-  object-fit: cover !important;
   border-radius: 20px;
-  position: relative;
-  z-index: 1;
+  display: block;
 }
 
 /* 加载状态 */

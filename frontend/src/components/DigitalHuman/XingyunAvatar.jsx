@@ -10,6 +10,62 @@ const XingyunAvatar = ({ text, isSpeaking, onSpeakEnd, onOpenConfig }) => {
   const [error, setError] = useState(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [showRetry, setShowRetry] = useState(false);
+  const [isDestroying, setIsDestroying] = useState(false);
+
+  // 全局单例：确保同一时间只有一个数字人实例
+  const ensureSingleInstance = async () => {
+    // 如果已有实例，先销毁
+    if (avatarRef.current) {
+      console.log('[XingyunAvatar] 发现已有实例，先销毁...');
+      await destroyAvatar();
+    }
+  };
+
+  // 销毁数字人实例
+  const destroyAvatar = async () => {
+    if (!avatarRef.current) return;
+
+    setIsDestroying(true);
+    console.log('[XingyunAvatar] 开始销毁数字人...');
+
+    try {
+      // 1. 先停止播报
+      if (typeof avatarRef.current.stop === 'function') {
+        try {
+          avatarRef.current.stop();
+          console.log('[XingyunAvatar] 已停止播报');
+        } catch (e) {
+          console.warn('[XingyunAvatar] stop失败:', e);
+        }
+      }
+
+      // 2. 断开连接
+      if (typeof avatarRef.current.disconnect === 'function') {
+        try {
+          avatarRef.current.disconnect();
+          console.log('[XingyunAvatar] 已断开连接');
+        } catch (e) {
+          console.warn('[XingyunAvatar] disconnect失败:', e);
+        }
+      }
+
+      // 3. 销毁实例
+      if (typeof avatarRef.current.destroy === 'function') {
+        try {
+          await avatarRef.current.destroy();
+          console.log('[XingyunAvatar] 已销毁实例');
+        } catch (e) {
+          console.warn('[XingyunAvatar] destroy失败:', e);
+        }
+      }
+
+      avatarRef.current = null;
+    } catch (err) {
+      console.error('[XingyunAvatar] 销毁过程出错:', err);
+    } finally {
+      setIsDestroying(false);
+    }
+  };
 
   // 加载魔珐星云SDK
   useEffect(() => {
@@ -28,21 +84,14 @@ const XingyunAvatar = ({ text, isSpeaking, onSpeakEnd, onOpenConfig }) => {
   }, [isInitialized, error]);
 
   // 重新初始化
-  const handleRetry = () => {
+  const handleRetry = async () => {
     console.log('[XingyunAvatar] 重新初始化...');
     setError(null);
     setShowRetry(false);
     retryCountRef.current += 1;
 
-    // 销毁旧实例
-    if (avatarRef.current) {
-      try {
-        avatarRef.current.destroy();
-        avatarRef.current = null;
-      } catch (err) {
-        console.error('[XingyunAvatar] 销毁失败:', err);
-      }
-    }
+    // 先销毁旧实例
+    await destroyAvatar();
 
     // 清空容器
     if (containerRef.current) {
@@ -51,10 +100,10 @@ const XingyunAvatar = ({ text, isSpeaking, onSpeakEnd, onOpenConfig }) => {
 
     setIsInitialized(false);
 
-    // 重新加载
+    // 等待一下再重新加载，确保旧连接完全释放
     setTimeout(() => {
       initAvatar();
-    }, 500);
+    }, 1000);
   };
 
   // 打开配置面板
@@ -149,6 +198,9 @@ const XingyunAvatar = ({ text, isSpeaking, onSpeakEnd, onOpenConfig }) => {
       console.log('[XingyunAvatar] appId:', config.appId);
       console.log('[XingyunAvatar] avatarId:', config.avatarId);
 
+      // 确保单例：先销毁旧实例
+      await ensureSingleInstance();
+
       // 清空容器
       containerElement.innerHTML = '';
 
@@ -164,7 +216,14 @@ const XingyunAvatar = ({ text, isSpeaking, onSpeakEnd, onOpenConfig }) => {
           console.log('[XingyunAvatar] SDK Message:', message);
           if (message.code !== 0) {
             console.error('[XingyunAvatar] SDK错误:', message);
-            setError(`SDK错误: ${message.message}`);
+
+            // 房间限流错误特殊处理
+            if (message.code === 10005) {
+              setError(`房间限流错误：${message.message}\n\n请等待30秒后点击"重新初始化"按钮重试。\n\n这是魔珐星云SDK的限制，同一时间只能有一个活跃房间。`);
+              setShowRetry(true);
+            } else {
+              setError(`SDK错误(code:${message.code}): ${message.message}`);
+            }
           }
         },
 
@@ -212,7 +271,7 @@ const XingyunAvatar = ({ text, isSpeaking, onSpeakEnd, onOpenConfig }) => {
             console.log('[XingyunAvatar] 下载进度:', progress + '%');
           }
         });
-        console.log('[XingyunAvatar] ✓ 初始化成功');
+        console.log('[XingyunAvatar] ✓ 初始化成功，设置已加载状态');
         setIsInitialized(true);
       } catch (err) {
         console.error('[XingyunAvatar] 初始化失败:', err);
@@ -350,14 +409,8 @@ const XingyunAvatar = ({ text, isSpeaking, onSpeakEnd, onOpenConfig }) => {
       timers.forEach(t => clearInterval(t));
       window.__xingyunTimers = [];
 
-      if (avatarRef.current) {
-        try {
-          avatarRef.current.destroy();
-          console.log('[XingyunAvatar] 数字人已销毁');
-        } catch (err) {
-          console.error('[XingyunAvatar] 销毁失败:', err);
-        }
-      }
+      // 销毁数字人实例
+      destroyAvatar();
     };
   }, []);
 

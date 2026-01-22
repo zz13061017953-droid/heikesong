@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
+import { Mic, MicOff, Volume2, VolumeX, X } from 'lucide-react';
 import XingyunAvatar from './XingyunAvatar';
 import './DigitalHuman.css';
 
@@ -12,6 +12,12 @@ const DigitalHuman = ({ action, roleConfig, onVoiceInput, onOpenConfig }) => {
   const [clickFeedback, setClickFeedback] = useState(null);
   const [avatarSpeakText, setAvatarSpeakText] = useState(''); // 3D数字人播报文字
   const [isAnalyzing, setIsAnalyzing] = useState(false); // 分析中状态
+  const [use3DAvatar, setUse3DAvatar] = useState(() => {
+    // 从 localStorage 读取用户偏好
+    const saved = localStorage.getItem('disable3DAvatar');
+    return saved !== 'true'; // 默认启用，除非用户禁用
+  });
+  const [showAvatarSettings, setShowAvatarSettings] = useState(false);
   const speakingUtteranceRef = useRef(null);
 
   // 角色表情映射
@@ -57,9 +63,9 @@ const DigitalHuman = ({ action, roleConfig, onVoiceInput, onOpenConfig }) => {
     const { text, emotion } = params;
     console.log('[DigitalHuman] 准备播报:', text, '耗时:', Date.now() - speakStartTime, 'ms');
 
-    // 检查是否是分析师模式（3D数字人）
-    const is3DAvatarMode = roleConfig?.style === 'professional';
-    console.log('[DigitalHuman] 角色:', roleConfig?.style, '是否3D模式:', is3DAvatarMode);
+    // 检查是否使用3D数字人（分析师模式 + 用户启用）
+    const is3DAvatarMode = roleConfig?.style === 'professional' && use3DAvatar;
+    console.log('[DigitalHuman] 角色:', roleConfig?.style, '启用3D:', use3DAvatar, '是否3D模式:', is3DAvatarMode);
 
     if (is3DAvatarMode) {
       // 使用3D数字人播报
@@ -219,6 +225,20 @@ const DigitalHuman = ({ action, roleConfig, onVoiceInput, onOpenConfig }) => {
     setAvatarSpeakText('');
   };
 
+  // 切换3D数字人开关
+  const toggle3DAvatar = () => {
+    const newValue = !use3DAvatar;
+    setUse3DAvatar(newValue);
+    localStorage.setItem('disable3DAvatar', newValue ? 'false' : 'true');
+    console.log('[DigitalHuman] 切换3D数字人:', newValue);
+
+    // 如果关闭3D数字人，清空相关状态
+    if (!newValue) {
+      setAvatarSpeakText('');
+      setIsSpeaking(false);
+    }
+  };
+
   // 快捷指令
   const quickCommands = [
     { text: '交通状况如何？', icon: '🚗' },
@@ -241,6 +261,16 @@ const DigitalHuman = ({ action, roleConfig, onVoiceInput, onOpenConfig }) => {
           </div>
         </div>
         <div className="status-indicators">
+          {/* 3D数字人切换开关 - 仅在分析师模式下显示 */}
+          {roleConfig?.style === 'professional' && (
+            <button
+              className={`avatar-toggle-btn ${use3DAvatar ? 'active' : ''}`}
+              onClick={toggle3DAvatar}
+              title={use3DAvatar ? '关闭3D数字人' : '开启3D数字人'}
+            >
+              {use3DAvatar ? '🎭 3D开' : '🎭 3D关'}
+            </button>
+          )}
           {isAnalyzing && (
             <div className="indicator analyzing">
               <span className="analyzing-icon">🧠</span>
@@ -259,9 +289,9 @@ const DigitalHuman = ({ action, roleConfig, onVoiceInput, onOpenConfig }) => {
       </div>
 
       {/* 数字人显示区域 */}
-      <div className={`digital-human-display ${roleConfig?.style === 'professional' ? 'analyst-mode' : ''}`}>
-        {/* 分析师模式 - 使用3D数字人 */}
-        {roleConfig?.style === 'professional' ? (
+      <div className={`digital-human-display ${roleConfig?.style === 'professional' && use3DAvatar ? 'analyst-mode' : ''}`}>
+        {/* 分析师模式 + 3D启用 - 使用3D数字人 */}
+        {roleConfig?.style === 'professional' && use3DAvatar ? (
           <div className={`avatar-container 3d-avatar-container ${isSpeaking ? 'speaking' : ''}`}>
             <XingyunAvatar
               text={avatarSpeakText}
@@ -286,7 +316,7 @@ const DigitalHuman = ({ action, roleConfig, onVoiceInput, onOpenConfig }) => {
           </div>
         )}
 
-        {displayText && roleConfig?.style !== 'professional' && (
+        {displayText && !(roleConfig?.style === 'professional' && use3DAvatar) && (
           <div className="text-display">
             <div className="text-bubble">
               {displayText}
