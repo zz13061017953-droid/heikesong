@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, Volume2, VolumeX, X } from 'lucide-react';
+import { Mic, MicOff, Volume2, VolumeX, Send } from 'lucide-react';
 import XingyunAvatar from './XingyunAvatar';
 import './DigitalHuman.css';
 
@@ -17,7 +17,7 @@ const DigitalHuman = ({ action, roleConfig, onVoiceInput, onOpenConfig }) => {
     const saved = localStorage.getItem('disable3DAvatar');
     return saved !== 'true'; // 默认启用，除非用户禁用
   });
-  const [showAvatarSettings, setShowAvatarSettings] = useState(false);
+  const [inputText, setInputText] = useState(''); // 文字输入框内容
   const speakingUtteranceRef = useRef(null);
 
   // 角色表情映射
@@ -217,6 +217,24 @@ const DigitalHuman = ({ action, roleConfig, onVoiceInput, onOpenConfig }) => {
     onVoiceInput(cmdText);
   };
 
+  // 发送文字输入
+  const handleSendText = () => {
+    if (!inputText.trim()) return;
+    const text = inputText.trim();
+    setInputText('');
+    setDisplayText(`您: ${text}`);
+    setIsAnalyzing(true);
+    onVoiceInput(text);
+  };
+
+  // 处理回车键发送
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendText();
+    }
+  };
+
   // 3D数字人播报结束回调
   const handleAvatarSpeakEnd = () => {
     console.log('[DigitalHuman] 3D数字人播报结束');
@@ -330,6 +348,29 @@ const DigitalHuman = ({ action, roleConfig, onVoiceInput, onOpenConfig }) => {
             <span className="feedback-icon">{clickFeedback}</span>
           </div>
         )}
+      </div>
+
+      {/* 文字输入框 */}
+      <div className="text-input-section">
+        <div className="input-wrapper">
+          <textarea
+            className="chat-input"
+            placeholder="输入您的问题... (Enter发送, Shift+Enter换行)"
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            onKeyDown={handleKeyDown}
+            rows={2}
+            disabled={isListening}
+          />
+          <button
+            className="send-btn"
+            onClick={handleSendText}
+            disabled={!inputText.trim() || isListening}
+            title="发送"
+          >
+            <Send size={18} />
+          </button>
+        </div>
       </div>
 
       {/* 控制面板 */}
